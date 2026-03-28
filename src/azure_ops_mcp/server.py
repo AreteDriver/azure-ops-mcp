@@ -17,10 +17,14 @@ from azure_ops_mcp.tools.correlate import AzureCorrelate
 from azure_ops_mcp.tools.cost_snapshot import AzureCostSnapshot
 from azure_ops_mcp.tools.diagnose import AzureDiagnose
 from azure_ops_mcp.tools.diff import AzureDiff
+
+# Lazy import to avoid circular — handoff needs memory at init
+from azure_ops_mcp.tools.handoff import GetLastHandoff, ShiftHandoff
 from azure_ops_mcp.tools.health import AzureHealthCheck
 from azure_ops_mcp.tools.logs import AzureQueryLogs
 from azure_ops_mcp.tools.ops_cost import OpsCostReport
 from azure_ops_mcp.tools.runbook import AzureRunbookExecute
+from azure_ops_mcp.tools.runbook_gen import RunbookGenerator, RunbookLibrary
 from azure_ops_mcp.tools.security import AzureSecurityPosture
 
 logger = logging.getLogger(__name__)
@@ -53,6 +57,11 @@ def build_tools(config: ServerConfig) -> dict[str, Any]:
         ),
         "azure_correlate": AzureCorrelate(cost_tracker, incident_memory=memory),
         "ops_cost_report": OpsCostReport(cost_tracker),
+        # Pro features
+        "shift_handoff": ShiftHandoff(cost_tracker, incident_memory=memory),
+        "get_last_handoff": GetLastHandoff(cost_tracker),
+        "generate_runbook": RunbookGenerator(cost_tracker),
+        "search_runbooks": RunbookLibrary(cost_tracker),
     }
 
 
@@ -131,6 +140,62 @@ TOOL_SCHEMAS: dict[str, dict] = {
     "ops_cost_report": {
         "type": "object",
         "properties": {},
+    },
+    # Pro features
+    "shift_handoff": {
+        "type": "object",
+        "properties": {
+            "outgoing_notes": {
+                "type": "string",
+                "description": "Notes from the outgoing shift",
+            },
+            "watch_items": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Items the next shift should monitor",
+            },
+            "pending_actions": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Actions that still need to be completed",
+            },
+        },
+    },
+    "get_last_handoff": {
+        "type": "object",
+        "properties": {},
+    },
+    "generate_runbook": {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "description": "Runbook title"},
+            "description": {"type": "string"},
+            "trigger_conditions": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "When to use this runbook",
+            },
+            "steps": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Resolution steps in order",
+            },
+            "rollback_steps": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "How to undo if steps fail",
+            },
+            "source_incident_id": {"type": "string"},
+            "tags": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["title", "steps"],
+    },
+    "search_runbooks": {
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "Search by keyword"},
+            "tag": {"type": "string", "description": "Filter by tag"},
+        },
     },
 }
 
