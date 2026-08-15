@@ -14,7 +14,9 @@ htmlcov/
 
 # Security: prevent secret files from being committed
 .env
-.env.local
+.env.*
+!.env.example
+!.env.template
 .envrc
 *.pem
 *.key
@@ -22,4 +24,5 @@ id_rsa*
 id_ecdsa*
 id_ed25519*
 *.p12
+*.pfx
 secrets.json
